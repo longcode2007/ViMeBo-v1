@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F766E" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="ViMeBo v1.0" />
+  <title>ViMeBo Demo v1.0 — Tủ thuốc &amp; Sơ cứu Ngoại tuyến (PWA Local-First)</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="stylesheet" href="./demo.css?v=1.0.0" />
+</head>
+<body>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- TOP HEADER -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="./assets/icon-192.png" alt="ViMeBo" />
+        <div style="min-width:0;">
+          <div class="brand-name">ViMeBo <span class="brand-pill">DEMO v1.0</span></div>
+          <div class="brand-sub">PWA Local-First • Tủ thuốc • Sơ cứu • Thẻ Khẩn Cấp</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="net-pill" id="netPill">● Sẵn sàng Offline</span>
+        <button type="button" class="icon-btn" id="btnFontScale" onclick="cycleTextScale()" title="Đổi cỡ chữ: Chuẩn / Lớn / Rất lớn">A</button>
+        <button type="button" class="icon-btn" id="btnTheme" onclick="toggleTheme()" title="Chế độ Sáng / Tối">🌙</button>
+        <button type="button" class="icon-btn" onclick="openSettingsModal()" title="Sao lưu JSON, Quyền riêng tư &amp; Xóa dữ liệu">⚙️</button>
+      </div>
+    </div>
+    <div class="disclaimer-strip">
+      <span><strong>Lưu ý:</strong> Cẩm nang tham khảo &amp; hỗ trợ sơ cứu ban đầu — <strong>không phải thiết bị/cơ sở y tế</strong>, không thay thế tư vấn bác sĩ hoặc tổng đài khẩn cấp.</span>
+      <div class="mini-hotlines">
+        <a href="tel:115">🚑 115</a>
+        <a class="h114" href="tel:114">🚒 114</a>
+        <a class="h113" href="tel:113">🚔 113</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- iOS 2-STEP ADD TO HOME SCREEN BANNER -->
+  <div class="ios-banner" id="iosBanner">
+    <div class="ios-banner-inner">
+      <span>📲 <strong>Dùng trên iPhone?</strong> Để tránh Safari tự xóa dữ liệu sau 7 ngày: bấm <strong>Chia sẻ (⬆️)</strong> → <strong>Thêm vào Màn hình chính</strong>.</span>
+      <button type="button" class="btn btn-soft btn-sm" onclick="dismissIosBanner()">Đã hiểu</button>
+    </div>
+  </div>
+
+  <main class="container">
+    <!-- ==================== TAB 1: TỦ THUỐC & DỤNG CỤ GIA ĐÌNH ==================== -->
+    <section id="panel-cabinet" class="tab-panel active">
+      <!-- Print-only header for sticking on cabinet lid -->
+      <div class="print-only" style="margin-bottom:14px;border-bottom:2px solid #0F766E;padding-bottom:10px;">
+        <h1 style="margin:0;font-size:1.3rem;">ViMeBo Demo v1.0 — Phiếu Tủ Thuốc Gia Đình</h1>
+        <p style="margin:4px 0 0;font-size:0.8rem;" id="printMetaLine">Xuất từ ứng dụng Local-First • Cẩm nang tham khảo, gọi 115 khi khẩn cấp.</p>
+      </div>
+
+      <div class="stats-row no-print">
+        <div class="stat-box">
+          <div class="stat-num" id="statCabTotal">0</div>
+          <div class="stat-lbl">Thuốc &amp; vật tư trong tủ</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num warn" id="statCabSoon">0</div>
+          <div class="stat-lbl">Sắp hết hạn (≤ 30 ngày)</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num danger" id="statCabExpired">0</div>
+          <div class="stat-lbl">Đã hết hạn / quá mở nắp</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="statKitDone">0/17</div>
+          <div class="stat-lbl">Dụng cụ thiết yếu</div>
+        </div>
+      </div>
+
+      <!-- Add / Quick Actions Card -->
+      <div class="card no-print">
+        <div class="card-title-row">
+          <h2 class="card-title">🧰 Tủ thuốc &amp; Dụng cụ gia đình</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="toggleAddForm()">+ Thêm thuốc / vật tư</button>
+            <button type="button" class="btn btn-soft btn-sm" onclick="printCabinetSheet()">🖨️ In tờ dán nắp tủ</button>
+            <button type="button" class="btn btn-soft btn-sm" onclick="openQrSheetModal()">📱 Mã QR mở nhanh</button>
+          </div>
+        </div>
+
+        <!-- Inline Add Form (hidden by default for clean look) -->
+        <div id="addCabinetForm" style="display:none;border-top:1px solid var(--border);padding-top:12px;margin-top:8px;">
+          <div style="margin-bottom:8px;">
+            <label class="muted" style="font-weight:700;">Tìm nhanh từ kho 68 thuốc lõi • 205 biệt dược VN • 38 cây thuốc Nam (hoặc tự gõ tên)</label>
+            <input type="text" class="input" id="cabNameInput" placeholder="Gõ vd: Paracetamol, Oresol, Povidone, Gạc, Berberin..." oninput="onCabNameSuggest()" autocomplete="off" />
+            <div class="suggest-box" id="cabSuggestBox"></div>
+          </div>
+          <div class="grid-2" style="margin-bottom:8px;">
+            <input type="text" class="input" id="cabShelfInput" placeholder="Vị trí ngăn tủ (vd: Ngăn 1 - Hạ sốt)" />
+            <input type="text" class="input" id="cabQtyInput" placeholder="Số lượng (vd: 1 vỉ, 2 chai, 10 gói)" />
+          </div>
+          <div class="grid-2" style="margin-bottom:8px;">
+            <div>
+              <label class="muted" style="font-weight:700;">Hạn sử dụng (HSD)</label>
+              <input type="date" class="input" id="cabExpInput" />
+            </div>
+            <div>
+              <label class="muted" style="font-weight:700;">Ngày mở nắp (nếu có)</label>
+              <input type="date" class="input" id="cabOpenInput" />
+            </div>
+          </div>
+          <div class="grid-2" style="margin-bottom:10px;">
+            <select class="select" id="cabTagInput">
+              <option value="CƠ BẢN">Nhóm: Cơ bản gia đình</option>
+              <option value="TRẺ NHỎ">Nhóm: Nhà có trẻ nhỏ</option>
+              <option value="CAO TUỔI">Nhóm: Người cao tuổi / Bệnh nền</option>
+              <option value="MÙA MƯA">Nhóm: Mưa lũ / Sốt xuất huyết</option>
+              <option value="DỤNG CỤ">Nhóm: Bông băng / Dụng cụ y tế</option>
+            </select>
+            <input type="text" class="input" id="cabNoteInput" placeholder="Ghi chú bảo quản / liều tham khảo" />
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="saveCabinetItem()">💾 Lưu vào tủ thuốc máy này</button>
+            <button type="button" class="btn btn-soft btn-sm" onclick="toggleAddForm(false)">Đóng</button>
+          </div>
+        </div>
+
+        <input type="search" class="input" id="cabSearchInput" style="margin-top:10px;" placeholder="Lọc trong tủ thuốc nhà bạn (tên thuốc, ngăn tủ, ghi chú)..." oninput="renderCabinet()" />
+        <div class="chips" id="cabFilterChips">
+          <button type="button" class="chip active" onclick="setCabFilter('ALL', this)">Tất cả</button>
+          <button type="button" class="chip" onclick="setCabFilter('ALERT', this)">⚠️ Hết / Sắp hết hạn</button>
+          <button type="button" class="chip" onclick="setCabFilter('MÙA MƯA', this)">🌧️ Mưa lũ / SXH</button>
+          <button type="button" class="chip" onclick="setCabFilter('TRẺ NHỎ', this)">👶 Trẻ nhỏ</button>
+          <button type="button" class="chip" onclick="setCabFilter('CAO TUỔI', this)">👴 Cao tuổi</button>
+          <button type="button" class="chip" onclick="setCabFilter('DỤNG CỤ', this)">🩹 Dụng cụ</button>
+        </div>
+      </div>
+
+      <div class="grid-2" id="cabinetList"></div>
+
+      <!-- 17-item essential checklist -->
+      <div class="card" style="margin-top:14px;">
+        <div class="card-title-row">
+          <h3 class="card-title">✅ Checklist 17 vật tư y tế thiết yếu gia đình</h3>
+          <span class="badge b-brand" id="kitBadge">0/17 có sẵn</span>
+        </div>
+        <p class="muted" style="margin:0 0 10px;">Đánh dấu những món đang có sẵn trong nhà. Mục Sơ cứu (Tab 2) sẽ tự đối chiếu với tủ thuốc &amp; checklist này khi bạn mở phác đồ.</p>
+        <div class="grid-2" id="kitChecklist"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: SƠ CỨU TỪNG BƯỚC NGOẠI TUYẾN ==================== -->
+    <section id="panel-firstaid" class="tab-panel">
+      <div class="card">
+        <div class="card-title-row">
+          <div class="seg-tabs">
+            <button type="button" class="seg-btn active" id="segFa" onclick="switchFaMode('fa')">🚨 Sơ cứu AHA 2025 (35)</button>
+            <button type="button" class="seg-btn" id="segDis" onclick="switchFaMode('dis')">🩺 Bách khoa Bệnh lý (72)</button>
+          </div>
+          <span class="badge b-ok">✓ Hoạt động 100% Offline</span>
+        </div>
+
+        <input type="search" class="input" id="faSearchInput" placeholder="Tìm nhanh không dấu: bong, hoc di vat, dot quy, sot xuat huyet, ran can, chay mau..." oninput="renderFaOrDiseases()" />
+
+        <div class="chips" id="faFilterRow">
+          <button type="button" class="chip active" onclick="setFaLevel('ALL', this)">Tất cả</button>
+          <button type="button" class="chip" onclick="setFaLevel('Đỏ', this)">🔴 Khẩn cấp</button>
+          <button type="button" class="chip" onclick="setFaLevel('Vàng', this)">🟡 Thận trọng</button>
+          <button type="button" class="chip" onclick="setFaLevel('Xanh', this)">🟢 Cơ bản</button>
+          <button type="button" class="chip" onclick="setFaLevel('CPR', this)">❤️ Có nhịp CPR</button>
+        </div>
+        <div class="muted" id="faCountText" style="font-weight:700;"></div>
+      </div>
+
+      <div class="grid-3" id="faGrid"></div>
+    </section>
+
+    <!-- ==================== TAB 3: THẺ KHẨN CẤP 1 CHẠM ==================== -->
+    <section id="panel-sos" class="tab-panel">
+      <!-- EMERGENCY SNAPSHOT CARD -->
+      <div class="ice-snapshot">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.06em;opacity:0.9;">🪪 THẺ KHẨN CẤP 1 CHẠM (EMERGENCY SNAPSHOT)</div>
+            <div style="font-size:1.35rem;font-weight:900;margin-top:2px;" id="snapName">Chưa cập nhật tên</div>
+          </div>
+          <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.35);" onclick="toggleIceEditForm()">✏️ Sửa thông tin</button>
+        </div>
+        <div class="ice-snap-grid">
+          <div class="ice-field">
+            <div class="ice-field-lbl">Tuổi / Nhóm máu</div>
+            <div class="ice-field-val" id="snapAgeBlood">— / —</div>
+          </div>
+          <div class="ice-field">
+            <div class="ice-field-lbl">SĐT Người thân (ICE)</div>
+            <div class="ice-field-val" id="snapIcePhone">—</div>
+          </div>
+          <div class="ice-field">
+            <div class="ice-field-lbl">Dị ứng thuốc / thức ăn</div>
+            <div class="ice-field-val" id="snapAllergy">Không ghi nhận</div>
+          </div>
+          <div class="ice-field">
+            <div class="ice-field-lbl">Bệnh nền / Thuốc đang dùng</div>
+            <div class="ice-field-val" id="snapChronic">Không ghi nhận</div>
+          </div>
+        </div>
+        <div style="margin-top:10px;font-size:0.8rem;opacity:0.92;" id="snapAddress">📍 Địa chỉ: Chưa cập nhật</div>
+      </div>
+
+      <!-- EDIT ICE FORM -->
+      <div class="card" id="iceEditCard" style="display:none;">
+        <h3 class="card-title" style="margin-bottom:10px;">✏️ Cập nhật Thẻ Khẩn Cấp (Lưu riêng trên máy này)</h3>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <input type="text" class="input" id="iceName" placeholder="Họ tên (vd: Nguyễn Văn An)" />
+          <input type="text" class="input" id="iceAge" placeholder="Tuổi (vd: 64)" />
+        </div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <input type="text" class="input" id="iceBlood" placeholder="Nhóm máu (vd: O+)" />
+          <input type="tel" class="input" id="icePhone" placeholder="SĐT người thân khẩn cấp" />
+        </div>
+        <input type="text" class="input" id="iceAllergy" style="margin-bottom:8px;" placeholder="Dị ứng thuốc / thức ăn (vd: Penicillin, hải sản)" />
+        <input type="text" class="input" id="iceChronic" style="margin-bottom:8px;" placeholder="Bệnh nền &amp; thuốc đang dùng (vd: Tăng huyết áp — Amlodipin 5mg)" />
+        <input type="text" class="input" id="iceAddress" style="margin-bottom:10px;" placeholder="Địa chỉ nhà / phòng trọ chi tiết để đọc cho 115" />
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="saveIceProfile()">💾 Lưu Thẻ Khẩn Cấp</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="toggleIceEditForm(false)">Đóng</button>
+        </div>
+      </div>
+
+      <!-- HOLD 3 SECONDS ANTI-MISCLICK SOS -->
+      <div class="card">
+        <div class="card-title-row">
+          <h2 class="card-title">🚨 Kích hoạt Khẩn cấp chống bấm nhầm (Giữ 3 giây)</h2>
+          <span class="badge b-red">GPS tức thời • Không chạy nền</span>
+        </div>
+        <p class="muted" style="margin:0 0 10px;">Chọn nhanh tình huống bên dưới, sau đó <strong>nhấn giữ nút đỏ 3 giây</strong> để lấy tọa độ GPS tức thời &amp; tạo tin nhắn gửi 115 / người thân.</p>
+
+        <div class="sos-situations" id="sosSituationGrid">
+          <button type="button" class="sit-btn active" onclick="pickSituation('Chấn thương / Chảy máu', this)"><span>🩹</span>Chấn thương</button>
+          <button type="button" class="sit-btn" onclick="pickSituation('Khó thở / Tím tái', this)"><span>🫁</span>Khó thở</button>
+          <button type="button" class="sit-btn" onclick="pickSituation('Bỏng nhiệt / Hóa chất', this)"><span>🔥</span>Bỏng</button>
+          <button type="button" class="sit-btn" onclick="pickSituation('Nghi Đột quỵ (FAST)', this)"><span>🧠</span>Đột quỵ</button>
+          <button type="button" class="sit-btn" onclick="pickSituation('Ngộ độc / Dị ứng nặng', this)"><span>⚠️</span>Ngộ độc</button>
+          <button type="button" class="sit-btn" onclick="pickSituation('PCCC (114) / An ninh (113)', this)"><span>🚒</span>114 / 113</button>
+        </div>
+
+        <div class="sos-hold-wrap">
+          <button type="button" class="sos-hold-btn" id="sosHoldBtn" aria-label="Nhấn giữ 3 giây để kích hoạt hỗ trợ khẩn cấp">
+            <span class="sos-hold-fill" id="sosHoldFill"></span>
+            <span class="sos-hold-label" id="sosHoldLabel">GIỮ 3 GIÂY ĐỂ TẠO TIN NHẮN &amp; GỌI KHẨN CẤP</span>
+          </button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+            <a class="btn btn-danger btn-sm" href="tel:115">📞 Gọi thẳng 115</a>
+            <a class="btn btn-soft btn-sm" href="tel:114">🚒 Gọi 114</a>
+            <a class="btn btn-soft btn-sm" href="tel:113">🚔 Gọi 113</a>
+          </div>
+        </div>
+
+        <div class="sos-result-box" id="sosResultBox">
+          <div style="font-weight:900;color:var(--danger);margin-bottom:6px;">✅ Đã sẵn sàng thông tin gửi tổng đài &amp; người thân</div>
+          <div class="muted" id="sosGpsStatus" style="margin-bottom:8px;">Đang lấy tọa độ GPS tức thời...</div>
+          <textarea class="textarea" id="sosSummaryText" rows="5" readonly></textarea>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="copySosSummary()">📋 Sao chép nội dung</button>
+            <a class="btn btn-soft btn-sm" id="sosSmsLink" href="#">💬 Mở SMS gửi người thân</a>
+            <a class="btn btn-soft btn-sm" id="sosMapLink" href="#" target="_blank" rel="noopener" style="display:none;">🗺️ Xem Google Maps</a>
+            <a class="btn btn-danger btn-sm" href="tel:115">📞 Gọi 115 ngay</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 34 PROVINCES 115 DIRECTORY -->
+      <div class="card">
+        <div class="card-title-row">
+          <h3 class="card-title">🇻🇳 Đường dây nóng Bệnh viện &amp; 115 (34 Tỉnh/Thành)</h3>
+          <span class="badge b-sky">Tra cứu Offline</span>
+        </div>
+        <div class="grid-2" style="margin-bottom:10px;">
+          <input type="search" class="input" id="provSearchInput" placeholder="Tìm tỉnh/thành hoặc bệnh viện (vd: Hue, Da Nang, Ha Noi, Can Tho)..." oninput="renderProvinces()" />
+          <div class="chips" style="margin:0;">
+            <button type="button" class="chip active" onclick="setProvRegion('ALL', this)">Cả nước</button>
+            <button type="button" class="chip" onclick="setProvRegion('Bắc', this)">Bắc</button>
+            <button type="button" class="chip" onclick="setProvRegion('Trung', this)">Trung</button>
+            <button type="button" class="chip" onclick="setProvRegion('Nam', this)">Nam</button>
+          </div>
+        </div>
+        <div class="grid-2" id="provList"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- CLEAN 3-TAB BOTTOM NAVIGATION -->
+  <nav class="bottom-nav" aria-label="Điều hướng chính ViMeBo Demo v1.0">
+    <div class="bottom-nav-inner">
+      <button type="button" class="nav-tab active" id="tab-cabinet" onclick="switchTab('cabinet')">
+        <span class="nt-ico">🧰</span>
+        <span>Tủ thuốc</span>
+      </button>
+      <button type="button" class="nav-tab" id="tab-firstaid" onclick="switchTab('firstaid')">
+        <span class="nt-ico">🚨</span>
+        <span>Sơ cứu</span>
+      </button>
+      <button type="button" class="nav-tab sos-tab" id="tab-sos" onclick="switchTab('sos')">
+        <span class="nt-ico">🪪</span>
+        <span>Khẩn cấp</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- PROTOCOL / DISEASE DETAIL MODAL -->
+  <div class="modal-bg" id="detailModal" onclick="if(event.target===this) closeDetailModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <div id="detailBadges" style="margin-bottom:4px;"></div>
+          <h3 id="detailTitle" style="margin:0;font-size:1.1rem;font-weight:900;"></h3>
+          <div class="muted" id="detailSub"></div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeDetailModal()" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body" id="detailBody"></div>
+    </div>
+  </div>
+
+  <!-- SETTINGS / BACKUP / PRIVACY / WIPE MODAL -->
+  <div class="modal-bg" id="settingsModal" onclick="if(event.target===this) closeSettingsModal()">
+    <div class="modal-box" style="max-width:560px;">
+      <div class="modal-head">
+        <div>
+          <h3 style="margin:0;font-size:1.05rem;font-weight:900;">⚙️ Dữ liệu cục bộ, Sao lưu &amp; Quyền riêng tư</h3>
+          <div class="muted">Chuẩn Local-First • Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeSettingsModal()">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <div style="background:var(--brand-soft);border:1px solid var(--border);border-radius:12px;padding:12px;font-size:0.82rem;line-height:1.5;">
+          <strong>Nguyên tắc bảo mật của ViMeBo Demo v1.0:</strong><br/>
+          • Toàn bộ tủ thuốc &amp; thẻ khẩn cấp lưu trực tiếp trên máy bạn (<code>VMB_DEMO_V1::</code>).<br/>
+          • <strong>Không gửi dữ liệu sức khỏe lên máy chủ bên ngoài.</strong><br/>
+          • <strong>Không có khóa Admin giữ hộ</strong>, không có GPS chạy nền 24/7, không dùng camera chẩn đoán bệnh.<br/>
+          • Tách biệt hoàn toàn dữ liệu với bản Web PC &amp; Mobile cũ.
+        </div>
+
+        <div class="grid-2">
+          <button type="button" class="btn btn-primary btn-sm" onclick="exportBackupJson()">⬇️ Xuất sao lưu JSON</button>
+          <label class="btn btn-soft btn-sm" style="margin:0;">
+            ⬆️ Nhập sao lưu JSON
+            <input type="file" accept="application/json" style="display:none;" onchange="importBackupJson(event)" />
+          </label>
+        </div>
+
+        <div style="border:1.5px solid #FCA5A5;background:var(--danger-soft);border-radius:12px;padding:12px;">
+          <div style="font-weight:900;color:var(--danger);font-size:0.86rem;">Quyền xóa triệt để dữ liệu (Điều 14 Luật 91/2025/QH15)</div>
+          <p class="muted" style="margin:4px 0 8px;">Xóa sạch toàn bộ dữ liệu cục bộ của bản Demo v1.0 (tủ thuốc, checklist, thẻ khẩn cấp, bộ nhớ cache PWA) và đưa về trạng thái trắng.</p>
+          <button type="button" class="btn btn-danger btn-sm" onclick="wipeAllDemoData()">🗑️ Xóa triệt để toàn bộ dữ liệu</button>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:10px;">
+          <a class="btn btn-soft btn-sm" href="https://longcode2007.github.io/ViMeBo/vimebo.html">💻 Về bản Web PC đầy đủ</a>
+          <a class="btn btn-soft btn-sm" href="https://longcode2007.github.io/ViMeBo/vimebo-mobile.html">📱 Về bản Mobile đầy đủ</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR STICKER MODAL -->
+  <div class="modal-bg" id="qrModal" onclick="if(event.target===this) closeQrModal()">
+    <div class="modal-box" style="max-width:440px;">
+      <div class="modal-head">
+        <div>
+          <h3 style="margin:0;font-size:1.02rem;font-weight:900;">📱 Mã QR dán nắp tủ thuốc</h3>
+          <div class="muted">Quét để mở ngay ViMeBo Demo v1.0</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeQrModal()">✕</button>
+      </div>
+      <div class="modal-body" style="text-align:center;">
+        <div id="qrPreviewWrap" style="background:#fff;padding:14px;border-radius:14px;display:inline-block;border:1px solid var(--border);margin-bottom:10px;"></div>
+        <div class="muted" style="word-break:break-all;margin-bottom:12px;" id="qrUrlText"></div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="copyCurrentUrl()">📋 Sao chép link</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="window.print()">🖨️ In trang</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REUSE REAL OFFLINE DATA BUNDLE (35 FA, 72 Diseases, 68 Drugs, 205 DAV, 38 Herbs, 34 Provinces) -->
+  <script src="./data_web/bundle.js?v=1.0.0"></script>
+  <script src="./demo.js?v=1.0.0"></script>
+</body>
+</html>

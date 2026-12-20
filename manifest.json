@@ -1,0 +1,20 @@
+{
+  "name": "ViMeBo Demo v1.0 — Tủ thuốc & Sơ cứu Ngoại tuyến",
+  "short_name": "ViMeBo v1.0",
+  "description": "Bản demo PWA Local-First gọn nhẹ: Tủ thuốc gia đình, 35 phác đồ sơ cứu AHA 2025 ngoại tuyến & Thẻ Khẩn Cấp 1 chạm.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F2F7F6",
+  "theme_color": "#0F766E",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
