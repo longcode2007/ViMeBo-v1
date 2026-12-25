@@ -215,12 +215,40 @@
     return { status, label: label + openWarn };
   }
 
-  window.toggleAddForm = function (force) {
+  window.toggleAddForm = function (force, keepEdit) {
     const form = document.getElementById('addCabinetForm');
     if (!form) return;
     const show = typeof force === 'boolean' ? force : form.style.display === 'none';
     form.style.display = show ? 'block' : 'none';
+    if (!keepEdit) {
+      const eid = document.getElementById('cabEditId');
+      if (eid) eid.value = '';
+      const ft = document.getElementById('cabFormTitle');
+      if (ft) ft.textContent = '➕ Thêm thuốc / vật tư mới';
+      if (!show) {
+        ['cabNameInput', 'cabShelfInput', 'cabQtyInput', 'cabExpInput', 'cabOpenInput', 'cabNoteInput'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.value = '';
+        });
+      }
+    }
     if (show) document.getElementById('cabNameInput').focus();
+  };
+
+  window.editCabinetItem = function (id) {
+    const item = state.cabinet.find(x => x.id === id);
+    if (!item) return;
+    document.getElementById('cabEditId').value = item.id;
+    document.getElementById('cabFormTitle').textContent = '✏️ Đang sửa: ' + item.name;
+    document.getElementById('cabNameInput').value = item.name || '';
+    document.getElementById('cabShelfInput').value = item.shelf || '';
+    document.getElementById('cabQtyInput').value = item.qty || '';
+    document.getElementById('cabExpInput').value = item.exp || '';
+    document.getElementById('cabOpenInput').value = item.open || '';
+    document.getElementById('cabTagInput').value = item.tag || 'CƠ BẢN';
+    document.getElementById('cabNoteInput').value = item.note || '';
+    toggleAddForm(true, true);
+    document.getElementById('addCabinetForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
   window.onCabNameSuggest = function () {
@@ -282,8 +310,9 @@
       toast('Vui lòng nhập tên thuốc hoặc vật tư.');
       return;
     }
+    const editId = (document.getElementById('cabEditId')?.value || '').trim();
     const item = {
-      id: 'cab_' + Date.now(),
+      id: editId || ('cab_' + Date.now()),
       name,
       shelf: document.getElementById('cabShelfInput').value.trim() || 'Ngăn chung',
       qty: document.getElementById('cabQtyInput').value.trim() || '1 đơn vị',
@@ -292,15 +321,18 @@
       tag: document.getElementById('cabTagInput').value,
       note: document.getElementById('cabNoteInput').value.trim()
     };
-    state.cabinet.unshift(item);
+    if (editId) {
+      const idx = state.cabinet.findIndex(x => x.id === editId);
+      if (idx >= 0) state.cabinet[idx] = item;
+      else state.cabinet.unshift(item);
+    } else {
+      state.cabinet.unshift(item);
+    }
     saveJson(KEY_CABINET, state.cabinet);
-    ['cabNameInput', 'cabShelfInput', 'cabQtyInput', 'cabExpInput', 'cabOpenInput', 'cabNoteInput'].forEach(id => {
-      document.getElementById(id).value = '';
-    });
     document.getElementById('cabSuggestBox').classList.remove('open');
-    toggleAddForm(false);
+    toggleAddForm(false, false);
     renderCabinet();
-    toast('✓ Đã thêm vào tủ thuốc gia đình.');
+    toast(editId ? '✓ Đã cập nhật mục trong tủ thuốc.' : '✓ Đã thêm vào tủ thuốc gia đình.');
   };
 
   window.deleteCabinetItem = function (id) {
@@ -364,6 +396,7 @@
           </div>
           ${item.note ? `<div class="muted" style="font-size:0.78rem;">💡 ${esc(item.note)}</div>` : ''}
           <div class="item-actions">
+            <button type="button" class="btn btn-soft btn-sm" onclick="editCabinetItem('${esc(item.id)}')">✏️ Sửa</button>
             <button type="button" class="btn btn-soft btn-sm" onclick="deleteCabinetItem('${esc(item.id)}')">🗑️ Xóa</button>
           </div>
         </div>
@@ -522,6 +555,50 @@
   }
 
   let activeSpeechText = '';
+  let cprTimer = null;
+  let cprAudioCtx = null;
+
+  function stopCprMetronome() {
+    if (cprTimer) { clearInterval(cprTimer); cprTimer = null; }
+    const btn = document.getElementById('btnCprBeat');
+    if (btn) btn.textContent = '❤️ Bật nhịp ép tim 110 BPM';
+    const dot = document.getElementById('cprDot');
+    if (dot) dot.classList.remove('beat');
+  }
+
+  window.toggleCprMetronome = function () {
+    if (cprTimer) {
+      stopCprMetronome();
+      return;
+    }
+    const btn = document.getElementById('btnCprBeat');
+    if (btn) btn.textContent = '⏹️ Dừng nhịp CPR';
+    const tick = () => {
+      const dot = document.getElementById('cprDot');
+      if (dot) {
+        dot.classList.add('beat');
+        setTimeout(() => dot.classList.remove('beat'), 120);
+      }
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          if (!cprAudioCtx) cprAudioCtx = new AC();
+          const osc = cprAudioCtx.createOscillator();
+          const gain = cprAudioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, cprAudioCtx.currentTime);
+          gain.gain.setValueAtTime(0.16, cprAudioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, cprAudioCtx.currentTime + 0.08);
+          osc.connect(gain);
+          gain.connect(cprAudioCtx.destination);
+          osc.start();
+          osc.stop(cprAudioCtx.currentTime + 0.08);
+        }
+      } catch (e) {}
+    };
+    tick();
+    cprTimer = setInterval(tick, Math.round(60000 / 110)); // 110 BPM (AHA 2025 chuẩn 100–120)
+  };
 
   function stopSpeech() {
     if ('speechSynthesis' in window) {
@@ -575,6 +652,7 @@
         <button type="button" class="btn btn-primary btn-sm" id="btnTtsSpeak" onclick="toggleTtsSpeak()">🔊 Đọc to hướng dẫn (TTS)</button>
         <a class="btn btn-danger btn-sm" href="tel:115">📞 Gọi 115 ngay</a>
       </div>
+      ${item.cpr ? `<div class="cpr-bar"><div style="display:flex;align-items:center;gap:8px;"><span class="cpr-dot" id="cprDot"></span><strong style="color:var(--danger);font-size:0.84rem;">Nhịp ép tim chuẩn AHA 2025 (110 nhịp/phút • sâu 5–6cm)</strong></div><button type="button" class="btn btn-danger btn-sm" id="btnCprBeat" onclick="toggleCprMetronome()">❤️ Bật nhịp ép tim 110 BPM</button></div>` : ''}
       ${matched.length ? `<div class="cabinet-match-box"><strong>✅ Trong tủ thuốc nhà bạn hiện có sẵn:</strong> ${esc(matched.join(', '))}</div>` : ''}
       ${item.red ? `<div class="danger-box"><strong>🚩 Dấu hiệu cờ đỏ (Gọi 115 / đi viện ngay):</strong> ${esc(item.red)}</div>` : ''}
       <h4 style="margin:0 0 8px;">Các bước xử trí ban đầu:</h4>
@@ -617,6 +695,7 @@
 
   window.closeDetailModal = function () {
     stopSpeech();
+    stopCprMetronome();
     document.getElementById('detailModal').classList.remove('open');
   };
 
@@ -914,6 +993,7 @@
         closeDetailModal();
         closeSettingsModal();
         closeQrModal();
+        if (typeof closeQuizArena === 'function') closeQuizArena();
       }
     });
 
